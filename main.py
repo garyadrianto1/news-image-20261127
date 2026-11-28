@@ -22,7 +22,7 @@ def check_png(data):
     if len(data) < 8 or data[:8] != b"\x89PNG\r\n\x1a\n":
         fail("entry.png is not a PNG file")
     pos = 8
-    width = height = None
+    width = height = colour_type = None
     seen_iend = False
     while pos + 8 <= len(data):
         length = struct.unpack(">I", data[pos:pos + 4])[0]
@@ -38,6 +38,7 @@ def check_png(data):
             if length != 13:
                 fail("PNG IHDR has the wrong length")
             width, height = struct.unpack(">II", data[pos + 8:pos + 16])
+            colour_type = data[pos + 17]
         if ctype == b"IEND":
             seen_iend = True
             if end != len(data):
@@ -48,7 +49,7 @@ def check_png(data):
         fail("PNG has no IHDR chunk")
     if not seen_iend:
         fail("PNG has no IEND chunk")
-    return width, height
+    return width, height, colour_type
 
 
 def main():
@@ -65,9 +66,11 @@ def main():
         fail(f"cannot read entry.png: {exc}")
     if len(data) > 1048576:
         fail(f"entry.png is {len(data)} bytes, over the 1 MiB limit")
-    width, height = check_png(data)
+    width, height, colour_type = check_png(data)
     if (width, height) != (1024, 1024):
         fail(f"entry.png is {width}x{height}, expected 1024x1024")
+    if colour_type != 2:
+        fail(f"entry.png colour type is {colour_type}, expected 2 (truecolour RGB)")
     os.makedirs(out_dir, exist_ok=True)
     target = os.path.join(out_dir, "entry.png")
     try:
